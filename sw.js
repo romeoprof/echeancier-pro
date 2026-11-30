@@ -1,8 +1,8 @@
-/* Fonctionnement hors connexion : copie locale d'abord (instantané même sans réseau),
+﻿/* Fonctionnement hors connexion : copie locale d'abord (instantané même sans réseau),
    puis mise à jour discrète en arrière-plan quand il y a du réseau.
    Après toute modification de l'application, changer VERSION. */
 const PREFIXE = 'echeancier-pro-';
-const VERSION = `${PREFIXE}16`;
+const VERSION = `${PREFIXE}17`;
 const FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {

@@ -33,11 +33,20 @@ nav button[aria-current=page]{color:#1f3a4d;background:#fff}
 nav button.reg{flex:0 0 56px;font-size:22px;position:relative}
 nav button.cloche{font-size:20px}
 nav button.cloche .nb{position:absolute;top:2px;right:4px;min-width:20px;height:20px;border-radius:10px;background:#e5484d;color:#fff;font-size:12px;font-weight:800;line-height:20px;padding:0 5px}
-.notif{border:1px solid var(--ligne);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff}
-.notif.neuve{border-color:#b8cff0;background:#f3f8ff}
-.notif-t{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px}
+.notif{border:1px solid var(--ligne);border-radius:14px;padding:14px 18px;margin-bottom:14px;background:#fff}
+.notif.neuve{border-color:#b8cff0;background:#f6f9ff}
+.notif-t{display:flex;justify-content:space-between;gap:8px;align-items:baseline;cursor:pointer;list-style:none;font-size:17px}
+.notif-t::-webkit-details-marker{display:none}
+.notif-t::before{content:'›';color:var(--doux);margin-right:8px;transition:transform .2s}
+.notif[open]>.notif-t::before{transform:rotate(90deg)}
+.notif-t b{flex:1}
 .notif-t small{color:var(--doux);white-space:nowrap}
-.notif-txt{white-space:pre-wrap;font-size:14px;line-height:1.45}
+.notif[open]>.notif-t{margin-bottom:6px}
+.nb-sec{padding:12px 0;border-top:1px solid var(--ligne);font-size:15px;line-height:1.55}
+.nb-lab{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#2b6cb0;margin-bottom:4px}
+.nb-sec p{margin:0}
+.nb-sec ul{margin:0;padding-left:20px}
+.nb-sec li{margin:3px 0}
 .alertes .a-notif{background:#e8f0ff;border-color:#b8cff0;color:#1f3a8a}
 nav button.reg[data-sync=att]::after,nav button.reg[data-sync=err]::after{content:"";position:absolute;top:10px;right:10px;width:10px;height:10px;border-radius:50%;background:#ffb020}
 nav button.reg[data-sync=err]::after{background:#ff5a5a}
@@ -707,10 +716,19 @@ function alertesCompactes(){
   if(ret)ch.push(['retard','⏳ '+ret+' non cochée'+(ret>1?'s':'')]);
   return ch.length?`<div class="alertes">${ch.map(([k,t])=>`<button class="a-${k}" data-a="${k==='notif'?'notifs':'alertes'}">${esc(t)}</button>`).join('')}</div>`:'';
 }
+/* « • Rubrique : a ; b » → titre de rubrique + une ligne par élément séparé par « ; » */
+function corpsBilan(txt){
+  return (txt||'').split('\n').map(x=>x.replace(/^\s*[•\-]\s*/,'').trim()).filter(Boolean).map(x=>{
+    const k=x.indexOf(' : '),lab=k>0&&k<45?x.slice(0,k):'',reste=lab?x.slice(k+3):x;
+    // coupe aux « ; » hors parenthèses et aux fins de phrase (point suivi d'une majuscule)
+    const el=reste.split(/\s*;\s*(?![^()]*\))/).flatMap(x=>x.split(/\.\s+(?=[A-ZÀ-Ý])/)).map(x=>x.trim()).filter(Boolean);
+    return `<div class="nb-sec">${lab?`<div class="nb-lab">${esc(lab)}</div>`:''}${el.length>1?`<ul>${el.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:`<p>${esc(reste)}</p>`}</div>`;
+  }).join('');
+}
 /* Fil des bilans envoyés par la tâche planifiée */
 function fenNotifs(){
   const l=(E.notifs||[]).slice().sort((a,b)=>a.id<b.id?1:-1);
-  const h=l.length?l.map(n=>`<div class="notif ${n.lu?'':'neuve'}"><div class="notif-t"><b>${esc(n.t)}</b><small>${esc(court(n.d))}</small></div><div class="notif-txt">${esc(n.txt)}</div></div>`).join('')
+  const h=l.length?l.map((n,i)=>`<details class="notif ${n.lu?'':'neuve'}" ${i===0||!n.lu?'open':''}><summary class="notif-t"><b>${esc(n.t)}</b><small>${esc(court(n.d))}</small></summary>${corpsBilan(n.txt)}</details>`).join('')
     :'<p class="remarque">Aucun bilan pour le moment. Le prochain arrivera après le passage de ta tâche planifiée, dès que l\'iPad aura du réseau.</p>';
   ouvreFen(`<h2>🔔 Bilans</h2><p class="sous">Envoyés par ta tâche planifiée (mails, Pronote, préparation de la semaine).</p>${h}<div class="actions"><button class="btn fort" data-a="ferme">Fermer</button></div>`);
   if(l.some(n=>!n.lu)){for(const n of E.notifs)n.lu=true;sauve()}
