@@ -883,7 +883,7 @@ async function syncNow(){
   syEnCours=true;clearTimeout(syTimer);
   try{
     let dist=await ghLire();
-    const ailleurs=dist&&SY.sha&&dist.sha!==SY.sha;
+    const ailleurs=dist&&dist.sha!==SY.sha; // sans sha connu, on fusionne aussi : jamais d'écrasement des bilans en ligne
     if(ailleurs&&!SY.sale){syAppliquer(dist.texte);SY.sha=dist.sha}
     else if(SY.sale||!dist){
       if(ailleurs){
