@@ -791,7 +791,16 @@ const nbMemosAFaire=()=>(E.memos||[]).filter(m=>!m.fait).length;
 function badgeMemos(it){const n=(E.memos||[]).filter(m=>m.sid===it.id&&!m.fait).length;return n?' · 📌 '+sPluriel(n,'mémo'):''}
 function ligneMemo(m){
   const retard=!m.fait&&m.d<auj();
-  return `<div class="memo ${m.fait?'fait':''} ${retard?'retard':''}"><input type="checkbox" data-c="memo" data-id="${esc(m.id)}" ${m.fait?'checked':''} aria-label="Fait"><span>${esc(m.t)}${retard?' <small>(en retard)</small>':''}</span><button class="memo-x" data-a="memodel" data-id="${esc(m.id)}" aria-label="Supprimer le mémo">×</button></div>`;
+  return `<div class="memo ${m.fait?'fait':''} ${retard?'retard':''}"><input type="checkbox" data-c="memo" data-id="${esc(m.id)}" ${m.fait?'checked':''} aria-label="Fait"><span>${esc(m.t)}${retard?' <small>(en retard)</small>':''}</span>${m.fait?'':`<button class="memo-x" data-a="memoplustard" data-id="${esc(m.id)}" aria-label="Déplacer le mémo à plus tard">⏭</button>`}<button class="memo-x" data-a="memodel" data-id="${esc(m.id)}" aria-label="Supprimer le mémo">×</button></div>`;
+}
+function fenPlusTard(id){
+  const m=(E.memos||[]).find(x=>x.id===id);if(!m)return;
+  V.retourMemos=!!$('#couche .liste-memos');
+  const b=m.d>auj()?m.d:auj(),ch=[['Demain',ajoute(b,1)],['Lundi suivant',ajoute(lundi(b),7)],['Dans une semaine',ajoute(b,7)]].filter((c,i,a)=>a.findIndex(x=>x[1]===c[1])===i);
+  ouvreFen(`<h2>Déplacer à plus tard</h2><p class="sous">${esc(m.t)} · prévu ${esc(court(m.d))}</p>
+  <div class="actions" style="justify-content:flex-start;flex-wrap:wrap">${ch.map(([l,d])=>`<button class="btn" data-a="memodecale" data-id="${esc(id)}" data-d="${d}">${l} <small>(${esc(court(d))})</small></button>`).join('')}</div>
+  <div class="memo-ajout"><input type="date" id="m-decale" value="${ajoute(b,1)}"><button class="btn fort" data-a="memodecale" data-id="${esc(id)}">Déplacer à cette date</button></div>
+  <div class="actions"><button class="btn" data-a="${V.retourMemos?'memos':'ferme'}">Annuler</button></div>`);
 }
 function bandeauMemos(){
   const r=(E.memos||[]).filter(m=>!m.fait&&m.d<auj());
@@ -1610,6 +1619,14 @@ const ACT={
   memos(){fenMemos()},
   memonew(b){fenMemos(b.dataset.d)},
   rappel(b){fenMemos(ajoute(auj(),1),b.dataset.t)},
+  memoplustard(b){fenPlusTard(b.dataset.id)},
+  memodecale(b){
+    const m=(E.memos||[]).find(x=>x.id===b.dataset.id),d=b.dataset.d||($('#m-decale')&&$('#m-decale').value);
+    if(!m||!d)return;
+    m.d=d;sauve();toast('Mémo déplacé au '+court(d));
+    if(V.retourMemos)fenMemos();else fermeFen();
+    affiche(true);
+  },
   memoadd(b){
     const n=$('#m-nouveau'),t=n.value.trim();
     if(!t){toast('Écris d’abord le mémo.');n.focus();return}
