@@ -918,7 +918,7 @@ async function syConnecter(jeton){
       const d=(()=>{try{return JSON.parse(dist.texte).maj.slice(0,10)}catch(e){return null}})();
       if(confirm('Des données existent déjà en ligne'+(d?' (du '+court(d)+')':'')+'.\n\nOK : les récupérer sur cet appareil.\nAnnuler : les remplacer par celles de cet appareil.')){
         syAppliquer(dist.texte);SY.sale=false;
-      }else SY.sale=true;
+      }else{syFusion(dist.texte);SY.sale=true} // garde les bilans et événements ajoutés en ligne par la tâche
       SY.sha=dist.sha;
     }else{SY.sha=null;SY.sale=true}
     /* Vérifie aussi le droit d'écriture avant d'annoncer la connexion */
