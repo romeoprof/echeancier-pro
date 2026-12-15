@@ -1184,8 +1184,8 @@ function vSemaine(){
   const l=V.lundi,sem=semaineISO(l),a=auj();
   const jours=[0,1,2,3,4].map(i=>ajoute(l,i));
   const its=P.items.filter(i=>i.date>=l&&i.date<=jours[4]);
-  /* Un jour sans cours, événement ni mémo n'a pas de colonne (le lundi, une simple info ne suffit pas) */
-  const utile=(d,i)=>its.some(x=>x.date===d)||(P.parJour[d]||[]).some(e=>i>0||e.k!=='info')||(E.memos||[]).some(m=>m.d===d);
+  /* Un jour sans cours, événement ni mémo n'a pas de colonne (le lundi, une info ou un événement de plusieurs jours comme un stage ne suffit pas) */
+  const utile=(d,i)=>its.some(x=>x.date===d)||(P.parJour[d]||[]).some(e=>i>0||!(e.k==='info'||(e.k==='stop'&&e.d!==e.f)))||(E.memos||[]).some(m=>m.d===d);
   const remplis=jours.filter(utile),montre=remplis.length?remplis:jours;
   let h=alertesCompactes();
   h+=`<div class="barre">
