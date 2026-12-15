@@ -72,6 +72,7 @@ main.vue-semaine{padding-bottom:calc(6px + env(safe-area-inset-bottom))}
 
 /* Semaine */
 .semaine{display:grid;gap:12px;grid-template-columns:repeat(var(--cols),minmax(0,1fr));align-items:start}
+.jour{display:flex;flex-direction:column}
 .jour h3{display:flex;align-items:baseline;gap:6px;padding:2px 2px 6px;margin-bottom:8px;border-bottom:2px solid var(--ligne)}
 .jour h3 .jn{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--doux)}
 .jour h3 .jd{font-size:22px;font-weight:800;line-height:1}
@@ -192,8 +193,11 @@ td.vide{background:#faf9f6}
 .bandeau.meteo-alerte{background:#e3eefc;border-color:#b8cff0}
 .memo{display:flex;align-items:center;gap:8px;background:#fffbe8;border:1px solid #efe2a8;border-radius:9px;padding:4px 4px 4px 8px;margin:0 0 6px;font-size:13.5px;min-height:40px}
 .memo input{width:22px;height:22px;flex:0 0 22px;margin:0}
-.memo span{flex:1;min-width:0}
-.memo.fait span{text-decoration:line-through;color:var(--doux)}
+.memo-txt{flex:1;min-width:0;min-height:32px;text-align:left}
+.memo:not(.ouvert) .memo-tard{display:none}
+.semaine .memo.ouvert{flex-wrap:wrap;justify-content:flex-end}
+.semaine .memo.ouvert .memo-txt{flex-basis:calc(100% - 30px)}
+.memo.fait .memo-txt{text-decoration:line-through;color:var(--doux)}
 .memo.retard{border-color:#e4a95b;background:var(--retard-fond)}
 .memo small{color:var(--retard);font-weight:600}
 .memo-x{flex:0 0 36px;height:36px;font-size:20px;color:var(--doux)}
@@ -362,6 +366,7 @@ function dureeMin(h){
   const d=(+m[3])*60+(+m[4]||0)-(+m[1])*60-(+m[2]||0);
   return d>0?d:110;
 }
+const debutMin=h=>{const m=/(\d+)h(\d*)/.exec(h||'');return m?m[1]*60+(+m[2]||0):495};
 const COURT_MAX=60;
 /* AS : pas d'évaluation (vc:true). Programmation provisoire, modifiable dans les Réglages. */
 const AS_DEBUT='2026-09-14', AS_MER_VIDE='Mercredi (sport à définir)';
@@ -748,34 +753,59 @@ function fenAlertes(){
   if(!h){fermeFen();affiche(true);return}
   ouvreFen(`<div class="alertes-fen"><h2>À traiter</h2><p class="sous">Touche une réponse : la liste se met à jour.</p>${h}<div class="actions"><button class="btn fort" data-a="ferme">Fermer</button></div></div>`);
 }
-/* Ajuste l'échelle (pixels par minute) pour que toute la semaine tienne à l'écran */
+/* Échelle horaire commune à toute la semaine : une même heure est à la même hauteur dans
+   chaque colonne. --k (pixels par minute) baisse jusqu'à ce que la semaine tienne à l'écran. */
 function ajusteSemaine(){
   const s=document.querySelector('.semaine');
   if(!s)return;
+  const cols=[...s.querySelectorAll('.jour')].map(el=>({el,c:[...el.querySelectorAll('.seance')].map(x=>{
+    const deb=+x.style.getPropertyValue('--deb');
+    return {x,deb,fin:deb+(+x.style.getPropertyValue('--dur'))};
+  })}));
+  const cartes=cols.flatMap(c=>c.c);
+  for(const {x} of cartes)x.style.minHeight=x.style.marginTop='';
+  const titres=[...s.querySelectorAll('.jour h3')];
+  for(const t of titres)t.style.minHeight='';
   s.classList.remove('serre');
   s.style.setProperty('--k','1.3');
-  if(innerWidth<700)return;
+  if(innerWidth<=700||!cartes.length)return;
+  const hTitre=Math.max(...titres.map(t=>t.getBoundingClientRect().height));
+  for(const t of titres)t.style.minHeight=hTitre+'px'; // même départ pour tous les jours
   const bas=parseFloat(getComputedStyle($('#main')).paddingBottom)||6;
   const dispo=innerHeight-(s.getBoundingClientRect().top+scrollY)-bas-4;
-  const cols=[...s.querySelectorAll('.jour')];
-  for(let essai=0;essai<8;essai++){
-    const trop=cols.some(c=>c.offsetHeight>dispo);
-    if(!trop)break;
-    let k=Infinity;
-    for(const c of cols){
-      const cartes=[...c.querySelectorAll('.seance')];
-      const min=cartes.reduce((t,x)=>t+(+x.style.getPropertyValue('--dur')||110),0);
-      if(!min)continue;
-      const fixe=c.offsetHeight-cartes.reduce((t,x)=>t+x.offsetHeight,0);
-      k=Math.min(k,(dispo-fixe)/min);
+  const heures=[...new Set(cartes.flatMap(c=>[c.deb,c.fin]))].sort((a,b)=>a-b);
+  const mesure=()=>{
+    s.style.setProperty('--k','0');
+    for(const c of cartes)c.nat=c.x.offsetHeight+6;
+    for(const c of cols)c.fixe=c.el.offsetHeight-c.c.reduce((n,x)=>n+x.nat,0);
+  };
+  /* Position de chaque heure ; un cours au texte trop long étire son créneau pour tous les jours */
+  const echelle=k=>{
+    const y=new Map([[heures[0],0]]);
+    for(let i=1;i<heures.length;i++){
+      const h=heures[i];
+      y.set(h,Math.max(y.get(heures[i-1])+(h-heures[i-1])*k,...cartes.filter(c=>c.fin===h).map(c=>y.get(c.deb)+c.nat)));
     }
-    if(!isFinite(k))break;
-    const cur=+s.style.getPropertyValue('--k');
-    k=Math.max(.45,Math.min(k,cur*.97));
-    s.style.setProperty('--k',k.toFixed(3));
-    if(k<1)s.classList.add('serre');
-    if(k<=.45)break;
+    return y;
+  };
+  const tient=y=>cols.every(c=>c.fixe+Math.max(0,...c.c.map(x=>y.get(x.fin)))<=dispo);
+  mesure();
+  let k=1.3,y=echelle(k);
+  while(k>.45&&!tient(y)){
+    k=Math.max(.45,k-.03);
+    if(k<1&&!s.classList.contains('serre')){s.classList.add('serre');mesure()}
+    y=echelle(k);
   }
+  for(const c of cols){
+    let bout=0;
+    for(const {x,deb,fin} of c.c){
+      const haut=Math.max(bout,y.get(deb)),h=y.get(fin)-y.get(deb);
+      x.style.marginTop=(haut-bout)+'px';
+      x.style.minHeight=(h-6)+'px';
+      bout=haut+h;
+    }
+  }
+  s.style.setProperty('--k',k.toFixed(3));
 }
 addEventListener('resize',()=>{clearTimeout(ajusteSemaine.t);ajusteSemaine.t=setTimeout(ajusteSemaine,120)});
 function bandeauMeteo(){
@@ -791,7 +821,7 @@ const nbMemosAFaire=()=>(E.memos||[]).filter(m=>!m.fait).length;
 function badgeMemos(it){const n=(E.memos||[]).filter(m=>m.sid===it.id&&!m.fait).length;return n?' · 📌 '+sPluriel(n,'mémo'):''}
 function ligneMemo(m){
   const retard=!m.fait&&m.d<auj();
-  return `<div class="memo ${m.fait?'fait':''} ${retard?'retard':''}"><input type="checkbox" data-c="memo" data-id="${esc(m.id)}" ${m.fait?'checked':''} aria-label="Fait"><span>${esc(m.t)}${retard?' <small>(en retard)</small>':''}</span>${m.fait?'':`<button class="memo-x" data-a="memoplustard" data-id="${esc(m.id)}" aria-label="Déplacer le mémo à plus tard">⏭</button>`}<button class="memo-x" data-a="memodel" data-id="${esc(m.id)}" aria-label="Supprimer le mémo">×</button></div>`;
+  return `<div class="memo ${m.fait?'fait':''} ${retard?'retard':''}"><input type="checkbox" data-c="memo" data-id="${esc(m.id)}" ${m.fait?'checked':''} aria-label="Fait"><button class="memo-txt" ${m.fait?'disabled':'data-a="memoouvre" aria-expanded="false"'}>${esc(m.t)}${retard?' <small>(en retard)</small>':''}</button>${m.fait?'':`<button class="memo-x memo-tard" data-a="memoplustard" data-id="${esc(m.id)}" aria-label="Déplacer le mémo à plus tard">⏭</button>`}<button class="memo-x" data-a="memodel" data-id="${esc(m.id)}" aria-label="Supprimer le mémo">×</button></div>`;
 }
 function fenPlusTard(id){
   const m=(E.memos||[]).find(x=>x.id===id);if(!m)return;
@@ -1120,12 +1150,12 @@ function carte(it){
   const dur=dureeMin(it.h),bref=dur<=COURT_MAX;
   const titreBref=it.cl==='AS'?'AS · '+it.act:cl.nom+' · '+it.act;
   if(bloqueActif||ann){
-    return `<div class="seance off ${bref?'bref':''}" style="--c:${cl.c};--dur:${dur}"><button class="corps" data-a="ouvre" data-id="${esc(it.id)}">
+    return `<div class="seance off ${bref?'bref':''}" style="--c:${cl.c};--deb:${debutMin(it.h)};--dur:${dur}"><button class="corps" data-a="ouvre" data-id="${esc(it.id)}">
       ${bref?`<div class="cl">${esc(titreBref)}</div>`:`<div class="cl">${esc(cl.nom)}</div><div class="act">${esc(it.act)}</div>`}
       <div class="raison">${bloqueActif?esc(it.bloque.t):'Séance annulée'+(it.motif?' : '+esc(it.motif):'')}</div></button></div>`;
   }
   const pop=V.pop&&V.pop.id===it.id?V.pop.k:'';
-  if(bref)return `<div class="seance bref ${pop} ${it.statut==='fait'?'fait':''} ${it.retard?'retard':''}" style="--c:${cl.c};--dur:${dur}">
+  if(bref)return `<div class="seance bref ${pop} ${it.statut==='fait'?'fait':''} ${it.retard?'retard':''}" style="--c:${cl.c};--deb:${debutMin(it.h)};--dur:${dur}">
     <button class="corps" data-a="ouvre" data-id="${esc(it.id)}">
       <div class="cl">${esc(titreBref)}</div>
       <div class="det">${esc(it.h)} · S${it.n}/${it.total}${it.lieu?' · '+esc(it.lieu):''}${it.note?' · 📝':''}${badgeMemos(it)}</div>
@@ -1136,7 +1166,7 @@ function carte(it){
     <button class="coche" data-a="coche" data-id="${esc(it.id)}" aria-label="${it.statut==='fait'?'Marquer à faire':'Marquer effectuée'}"><span class="rond-ck">${it.statut==='fait'?'✓':''}</span></button>
     ${casePrete(it)}
   </div>`;
-  return `<div class="seance ${pop} ${it.statut==='fait'?'fait':''} ${it.retard?'retard':''}" style="--c:${cl.c};--dur:${dur}">
+  return `<div class="seance ${pop} ${it.statut==='fait'?'fait':''} ${it.retard?'retard':''}" style="--c:${cl.c};--deb:${debutMin(it.h)};--dur:${dur}">
     <button class="corps" data-a="ouvre" data-id="${esc(it.id)}">
       <div class="cl">${esc(cl.nom)} ${it.eval?'<span class="tag-eval">EVAL</span>':''}</div>
       <div class="act">${esc(it.act)} · S${it.n}/${it.total} <span class="tag-t t${it.tri}">T${it.tri}</span></div>
@@ -1154,8 +1184,9 @@ function vSemaine(){
   const l=V.lundi,sem=semaineISO(l),a=auj();
   const jours=[0,1,2,3,4].map(i=>ajoute(l,i));
   const its=P.items.filter(i=>i.date>=l&&i.date<=jours[4]);
-  const lundiUtile=its.some(i=>i.date===l)||(P.parJour[l]||[]).some(e=>e.k!=='info')||(E.memos||[]).some(m=>m.d===l);
-  const montre=jours.filter((d,i)=>i>0||lundiUtile);
+  /* Un jour sans cours, événement ni mémo n'a pas de colonne (le lundi, une simple info ne suffit pas) */
+  const utile=(d,i)=>its.some(x=>x.date===d)||(P.parJour[d]||[]).some(e=>i>0||e.k!=='info')||(E.memos||[]).some(m=>m.d===d);
+  const remplis=jours.filter(utile),montre=remplis.length?remplis:jours;
   let h=alertesCompactes();
   h+=`<div class="barre">
     <button class="btn rond" data-a="sem" data-n="-7" aria-label="Semaine précédente">‹</button>
@@ -1619,6 +1650,7 @@ const ACT={
   memos(){fenMemos()},
   memonew(b){fenMemos(b.dataset.d)},
   rappel(b){fenMemos(ajoute(auj(),1),b.dataset.t)},
+  memoouvre(b){b.setAttribute('aria-expanded',b.parentElement.classList.toggle('ouvert'))},
   memoplustard(b){fenPlusTard(b.dataset.id)},
   memodecale(b){
     const m=(E.memos||[]).find(x=>x.id===b.dataset.id),d=b.dataset.d||($('#m-decale')&&$('#m-decale').value);
