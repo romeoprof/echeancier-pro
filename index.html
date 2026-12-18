@@ -559,12 +559,10 @@ const ecart=(a,b)=>Math.round((pars(b)-pars(a))/864e5);
 /* =========================================================
    ÉTAT
    ========================================================= */
-/* Semaine impaire (1) ou paire (0) du collège : l'alternance continue d'une semaine
-   à l'autre, comme dans Pronote. Les numéros ISO, eux, enchaînent deux semaines
-   impaires au passage 2026-2027 (semaine 53 puis semaine 1). */
-const REF_SI='2026-09-07';
-function parite(d){const n=Math.round(ecart(REF_SI,lundi(d))/7);return ((1+n)%2+2)%2}
-function etatNeuf(){return {v:1,migr:5,s:{},plan:PLAN(),evM:EVAL_FIXE(),evC:{},evIds:{},mVus:{},memos:[],notifs:[],extras:[],events:EVENEMENTS(),slots:CRENEAUX(),tri:TRIMESTRES(),fin:DERNIER_JOUR,seq:1000,sauve:null}}
+/* Semaine impaire (1) ou paire (0) du collège : celle du numéro officiel, comme dans Pronote.
+   La semaine 1 (lundi 4 janvier 2027) est impaire, juste après la 53 (vacances), impaire aussi. */
+function parite(d){return semaineISO(d)%2}
+function etatNeuf(){return {v:1,migr:6,s:{},plan:PLAN(),evM:EVAL_FIXE(),evC:{},evIds:{},mVus:{},memos:[],notifs:[],extras:[],events:EVENEMENTS(),slots:CRENEAUX(),tri:TRIMESTRES(),fin:DERNIER_JOUR,seq:1000,sauve:null}}
 /* Met à niveau des données déjà enregistrées, sans toucher à ce que l'utilisateur a saisi */
 let migree=false;
 function migre(o){
@@ -598,6 +596,14 @@ function migre(o){
     if(o.evIds)for(const id of Object.keys(o.evIds))if(id.slice(0,10)>='2027-01-01')delete o.evIds[id];
     if(o.evC)for(const k of Object.keys(o.evC))if(!(o.evM&&o.evM[k]))delete o.evC[k];
     o.migr=5;migree=true;
+  }
+  if(o.migr<6){
+    /* 2027 repasse sur les numéros officiels (4 janvier = SI) : seules les évaluations des
+       créneaux SI/SP sont recalculées, celles des créneaux de chaque semaine ne bougent pas. */
+    const alt=(Array.isArray(o.slots)?o.slots:[]).filter(s=>s.p!==null);
+    if(o.evIds)for(const id of Object.keys(o.evIds))if(id.slice(0,10)>='2027-01-01'&&alt.some(s=>s.id===id.slice(11)))delete o.evIds[id];
+    if(o.evC)for(const s of alt)for(const t of s.t.slice(1)){const k=s.cl+'|'+(t&&t[0]);if(!(o.evM&&o.evM[k]))delete o.evC[k]}
+    o.migr=6;migree=true;
   }
   return Object.assign(etatNeuf(),o);
 }
@@ -1097,7 +1103,7 @@ function calcule(){
        fin de saisie des notes. Au T1 : celles du tableau de l'enseignant. */
     if(!E.evC[c.cle]){
       /* Nouveau calcul : on repart de zéro pour cette activité */
-      for(const i of items)if(i.cle===c.cle||(i.cl+'|'+i.actPrevu)===c.cle)delete E.evIds[i.id];
+      for(const i of items)if(i.cle===c.cle)delete E.evIds[i.id]; // une séance passée à une autre activité garde son évaluation
       if(E.evM[c.cle])plan.forEach((p,i)=>{if(p&&p.e&&c.lst[i])E.evIds[c.lst[i].id]=true});
       else{
         const finEval=ajoute(lundi(c.limite),-3);
