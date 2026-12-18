@@ -885,6 +885,45 @@ function syFusion(texte){
   try{localStorage.setItem(CLE,JSON.stringify(E))}catch(e){}
   if(nouv)setTimeout(()=>toast('🔔 Nouveau bilan reçu'),400);
 }
+/* Fusion à trois entre cet appareil et le fichier en ligne. La base est le dernier état
+   commun : pour chaque champ, on garde le côté qui a changé ; si les deux ont changé
+   le même champ, cet appareil gagne. Un élément supprimé d'un côté et intact de l'autre disparaît. */
+const CLE_BASE=CLE+'-base';
+function syBase(o){try{localStorage.setItem(CLE_BASE,JSON.stringify(o))}catch(e){}}
+const egal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const objet=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+const parId=x=>Array.isArray(x)&&x.every(o=>objet(o)&&typeof o.id==='string');
+function fus3(b,l,r){
+  if(egal(l,b))return r;
+  if(egal(r,b)||egal(l,r))return l;
+  if(objet(l)&&objet(r)){
+    const o={},bb=objet(b)?b:{};
+    for(const k of new Set([...Object.keys(r),...Object.keys(l)])){const v=fus3(bb[k],l[k],r[k]);if(v!==undefined)o[k]=v}
+    return o;
+  }
+  if(parId(l)&&parId(r)){
+    const m=a=>new Map((parId(a)?a:[]).map(o=>[o.id,o])),B=m(b),L=m(l),R=m(r),res=[];
+    for(const id of new Set([...R.keys(),...L.keys()])){const v=fus3(B.get(id),L.get(id),R.get(id));if(v!==undefined)res.push(v)}
+    return res;
+  }
+  return l;
+}
+function syMelange(texte){
+  let b=null;try{b=JSON.parse(localStorage.getItem(CLE_BASE)||'null')}catch(e){}
+  if(!b){syFusion(texte);return}
+  const r=JSON.parse(texte).etat;
+  if(!r||r.v!==1||!Array.isArray(r.events)||!Array.isArray(r.slots))throw {code:'format'};
+  const dejaLus=new Set((E.notifs||[]).map(n=>n.id));
+  const o=fus3(b,JSON.parse(JSON.stringify(E)),r);
+  o.seq=Math.max(E.seq||0,r.seq||0);
+  o.events=(o.events||[]).filter(evenementValide);
+  o.notifs=rangeNotifs((o.notifs||[]).filter(notifValide).map(propreNotif));
+  o.mVus=o.mVus||{};
+  for(const x of [...o.events,...o.notifs])if(/^[mn]-/.test(x.id))o.mVus[x.id]=true;
+  if(o.notifs.some(n=>!n.lu&&!dejaLus.has(n.id)))setTimeout(()=>toast('🔔 Nouveau bilan reçu'),400);
+  E=migre(o);
+  try{localStorage.setItem(CLE,JSON.stringify(E))}catch(e){}
+}
 function syAppliquer(texte){
   const o=JSON.parse(texte).etat;
   if(!o||o.v!==1||!Array.isArray(o.events)||!Array.isArray(o.slots))throw {code:'format'};
@@ -900,6 +939,7 @@ function syAppliquer(texte){
   if(migree)SY.sale=true;
   migree=avant;
   try{localStorage.setItem(CLE,JSON.stringify(E))}catch(e){}
+  syBase(E);
   if(!$('#couche .voile')&&V.vue!=='reg')affiche(true);
 }
 function syMessage(e){
@@ -917,22 +957,24 @@ async function syncNow(){
     if(ailleurs&&!SY.sale){syAppliquer(dist.texte);SY.sha=dist.sha}
     else if(SY.sale||!dist){
       if(ailleurs){
-        const nb=E.events.length;
-        syFusion(dist.texte);
-        toast(E.events.length>nb?'Nouveaux événements reçus de la tâche du samedi : ils ont été ajoutés au calendrier.':'Le fichier en ligne avait changé : cet appareil le remplace (l’ancienne version reste dans l’historique GitHub).');
-        if(E.events.length>nb&&!$('#couche .voile')&&V.vue!=='reg')affiche(true);
+        syMelange(dist.texte);
+        toast('Changements faits sur l’autre appareil ajoutés.');
+        if(!$('#couche .voile')&&V.vue!=='reg')affiche(true);
       }
       const g=syGen;
-      try{SY.sha=await ghEcrire(syContenu(),dist&&dist.sha)}
+      let txt=syContenu();
+      try{SY.sha=await ghEcrire(txt,dist&&dist.sha)}
       catch(e){
         if(e.code!==409&&e.code!==422)throw e;
         dist=await ghLire();
-        if(dist)syFusion(dist.texte);
-        SY.sha=await ghEcrire(syContenu(),dist&&dist.sha);
+        if(dist)syMelange(dist.texte);
+        txt=syContenu();
+        SY.sha=await ghEcrire(txt,dist&&dist.sha);
       }
+      syBase(JSON.parse(txt).etat);
       if(g===syGen)SY.sale=false;
       SY.dernier=new Date().toISOString();
-    }else if(dist)SY.sha=dist.sha;
+    }else if(dist){SY.sha=dist.sha;if(!localStorage.getItem(CLE_BASE))syBase(E)}
     syErreur='';
   }catch(e){syErreur=syMessage(e)}
   finally{
@@ -962,8 +1004,10 @@ async function syConnecter(jeton){
 }
 addEventListener('online',()=>{syErreur='';syPuce();syncNow()});
 addEventListener('offline',syPuce);
-setInterval(()=>{if(SY.sale&&!syErreur)syncNow()},60000);
+setInterval(()=>{if(!syErreur&&(SY.sale||!document.hidden))syncNow()},60000);
 if(navigator.storage&&navigator.storage.persist){try{navigator.storage.persist()}catch(e){}}
+/* Suffixe aléatoire : deux appareils hors ligne ne créent jamais le même identifiant */
+const nid=p=>p+(E.seq++)+Math.random().toString(36).slice(2,5);
 const etatS=id=>E.s[id]||{};
 function majS(id,champ,val){
   const o=Object.assign({},E.s[id]);
@@ -1664,7 +1708,7 @@ const ACT={
     if(!t){toast('Écris d’abord le mémo.');n.focus();return}
     const d=b.dataset.d||($('#m-date')&&$('#m-date').value)||auj();
     E.memos=E.memos||[];
-    E.memos.push({id:'mm'+(E.seq++),t,d,sid:b.dataset.sid||null,fait:false});
+    E.memos.push({id:nid('mm'),t,d,sid:b.dataset.sid||null,fait:false});
     sauve();
     if(b.dataset.sid)fenSeance(b.dataset.sid);else fenMemos(d);
     affiche(true);
@@ -1705,7 +1749,7 @@ const ACT={
     const date=$('#x-date').value,act=$('#x-act').value.trim();
     if(!date||!act){toast('Indique au moins la date et l\'activité.');return}
     if(dow(date)>5&&!confirm('Cette date tombe un week-end. Ajouter quand même ?'))return;
-    E.extras.push({id:'x'+(E.seq++),date,cl:$('#x-cl').value,act,h:$('#x-h').value,lieu:$('#x-lieu').value.trim()});
+    E.extras.push({id:nid('x'),date,cl:$('#x-cl').value,act,h:$('#x-h').value,lieu:$('#x-lieu').value.trim()});
     sauve();fermeFen();V.lundi=lundi(date);affiche(true);toast('Séance ajoutée : '+court(date));
   },
   suppx(b){
@@ -1749,7 +1793,7 @@ const ACT={
     if(k==='stop'&&!cl.length){toast('Coche au moins une classe.');return}
     const id=b.dataset.id;
     if(id)Object.assign(E.events.find(x=>x.id===id),{t,d,f,k,cl,v:false});
-    else E.events.push({id:'e'+(E.seq++),t,d,f,k,cl,v:false});
+    else E.events.push({id:nid('e'),t,d,f,k,cl,v:false});
     sauve();fermeFen();affiche(true);
   },
   evdel(b){
