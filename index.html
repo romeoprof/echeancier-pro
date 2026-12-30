@@ -377,13 +377,25 @@ main.vue-semaine{overflow-x:hidden;overflow-x:clip}
   .seance .coche,.seance.bref .coche{order:2;flex:0 0 52px;align-items:center;padding:0 4px 0 0}
   .seance.bref .rond-ck{width:32px;height:32px;font-size:18px}
   .puce{font-size:13.5px;white-space:normal}
-  /* Échéancier : plus de séances visibles */
-  .tableau{max-height:calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
-  tbody th,thead th:first-child{width:112px;min-width:112px;max-width:112px}
-  .tete-ligne{padding:6px 7px}
-  .vue-ech tbody th b{font-size:13.5px}
-  thead th{min-width:96px}
-  .cell{width:96px}
+  /* Échéancier : choix de la classe, puis ses séances de haut en bas */
+  .choix-cl{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px;margin-bottom:12px}
+  .choix-cl button{min-height:44px;padding:2px 4px;border-radius:10px;background:var(--c);border:2px solid transparent;font-size:13px;font-weight:600;line-height:1.15}
+  .choix-cl button[aria-pressed=true]{border-color:var(--tete);font-weight:800;box-shadow:var(--ombre)}
+  .cyc{background:var(--carte);border:1px solid var(--ligne);border-radius:12px;overflow:hidden;margin-bottom:12px}
+  .cyc-t{display:grid;grid-template-columns:1fr auto;gap:1px 8px;align-items:baseline;width:100%;text-align:left;background:var(--c);padding:10px 12px;min-height:44px}
+  .cyc-t b{font-size:16.5px}.cyc-t em{font-style:normal;color:var(--lien)}
+  .cyc-t span{font-size:13px}.cyc-t small{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--lien)}
+  .sv{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:6px 12px;text-align:left;border-top:1px solid var(--ligne)}
+  .sv .sn{flex:0 0 30px;font-weight:800;font-size:14px}
+  .sv .sd{flex:0 0 74px;font-size:13.5px;color:#46525d}
+  .sv .st{flex:1;min-width:0;font-size:15px;font-weight:500;overflow-wrap:anywhere}
+  .sv .st i{font-style:normal;font-weight:400;font-size:13.5px;color:#6b7680}
+  .sv .se{flex:0 0 auto;font-size:12px;font-weight:700;color:var(--retard)}
+  .sv.fait{background:rgba(27,122,75,.1)}.sv.fait .se{color:var(--fait);font-size:17px}
+  .sv.retard{background:var(--retard-fond)}
+  .sv.suiv{box-shadow:inset 4px 0 0 var(--tete);background:#eef4f8}.sv.suiv .se{color:var(--tete)}
+  .sv.autre{opacity:.6}
+  .sv:active{background:#e6ecf2}
   /* Calendrier */
   .cal-t{font-size:11px}
   .cal-l{-webkit-line-clamp:2;overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}
@@ -888,7 +900,11 @@ function ajusteSemaine(){
   }
   s.style.setProperty('--k',k.toFixed(3));
 }
-addEventListener('resize',()=>{clearTimeout(ajusteSemaine.t);ajusteSemaine.t=setTimeout(ajusteSemaine,120)});
+addEventListener('resize',()=>{clearTimeout(ajusteSemaine.t);ajusteSemaine.t=setTimeout(()=>{
+  ajusteSemaine();
+  /* Téléphone tourné : l'échéancier passe de la liste au tableau, et inversement */
+  if(V.vue==='ech'&&!$('#couche .voile')&&innerWidth<=700===!!$('.tableau'))affiche();
+},120)});
 function bandeauMeteo(){
   const l=pluiesProches();
   if(!l.length)return '';
@@ -1340,6 +1356,25 @@ function vSemaine(){
   return h+'</div>';
 }
 
+/* ---------- Échéancier sur téléphone : une classe à la fois, ses séances de haut en bas ---------- */
+function echTel(cyc,t,lgPlan){
+  const cls=ORDRE.filter(k=>cyc.some(c=>c.cl===k)),a=auj();
+  /* Au départ : la classe du prochain cours */
+  if(!V.clTel){const p=P.items.find(i=>i.actif&&i.date>=a&&i.statut!=='fait'&&!i.vc);V.clTel=p?p.cl:cls[0]}
+  const sel=cls.includes(V.clTel)?V.clTel:cls[0];
+  let h=`<div class="choix-cl">${cls.map(k=>`<button data-a="cltel" data-cl="${k}" aria-pressed="${k===sel}" style="--c:${CLASSES[k].c}">${esc(nomCourt(k))}</button>`).join('')}</div>`;
+  for(const c of cyc.filter(c=>c.cl===sel)){
+    h+=`<section class="cyc" style="--c:${CLASSES[sel].c}"><button class="cyc-t" data-a="cycedit" data-cle="${esc(c.cle)}" aria-label="Modifier ${esc(c.act)}, ${esc(CLASSES[sel].nom)}"><b>${esc(c.act)} <em>✎</em></b><span>${c.fait}/${c.lst.length} faites</span>${c.prochaine?`<small>${esc(texteReste(c))}</small>`:''}</button>`;
+    for(let i=0,n=Math.max(c.lst.length,lgPlan(c));i<n;i++){
+      const it=c.lst[i];
+      if(!it){const r=c.plan[i]&&c.plan[i].t;if(r)h+=`<div class="sv autre"><span class="sn">S${i+1}</span><span class="sd">pas de date</span><span class="st">${esc(r)}</span></div>`;continue}
+      const titre=it.titre&&!(it.eval&&/^eval$/i.test(it.titre))?it.titre:'',fait=it.statut==='fait';
+      h+=`<button class="sv ${fait?'fait':''} ${it.retard?'retard':''} ${it.suivante?'suiv':''} ${it.tri!==t?'autre':''}" data-a="ouvre" data-id="${esc(it.id)}"><span class="sn">S${it.n}</span><span class="sd">${JOURS[pars(it.date).getDay()]} ${jj(it.date)}</span><span class="st">${it.eval?'<span class="tag-eval">EVAL</span> ':''}${titre?esc(titre):it.eval?'':'<i>＋ thématique</i>'}${it.tri!==t?` <span class="tag-t t${it.tri}">T${it.tri}</span>`:''}</span><span class="se">${fait?'✓':it.retard?'pas cochée':it.suivante?'prochaine':''}</span></button>`;
+    }
+    h+='</section>';
+  }
+  return h;
+}
 /* ---------- Échéancier (comme le tableau Word) ---------- */
 function vEch(){
   const t=V.tri;
@@ -1351,6 +1386,7 @@ function vEch(){
     return `<button data-a="tri" data-n="${n}" aria-pressed="${t===n}" class="${t===n?'t'+n:''}">T${n}<small>${x.filter(i=>i.statut==='fait').length}/${x.length}</small></button>`}).join('')}</div>
     <button class="btn pousse" data-a="ajout">＋ Séance</button></div>`;
   if(!cyc.length)return h+'<p class="vide-msg">Aucune activité sur ce trimestre.</p>';
+  if(innerWidth<=700)return h+echTel(cyc,t,lgPlan);
   h+=`<div class="tableau"><table><thead><tr><th>Classe / activité</th>${Array.from({length:max},(_,i)=>`<th>S${i+1}</th>`).join('')}</tr></thead><tbody>`;
   for(const c of cyc){
     const cl=CLASSES[c.cl];
@@ -1720,6 +1756,7 @@ const ACT={
   sem(b){changeSemaine(ajoute(cibleSortie||V.lundi,+b.dataset.n))},
   semauj(){changeSemaine(lundiDefaut())},
   tri(b){V.tri=+b.dataset.n;affiche()},
+  cltel(b){V.clTel=b.dataset.cl;affiche()},
   evpass(){V.evPassees=!V.evPassees;affiche(true)},
   calm(b){V.calMois=moisDecale(V.calMois,+b.dataset.n);affiche()},
   calauj(){V.calMois=moisCourant();affiche()},
