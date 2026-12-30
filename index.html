@@ -331,6 +331,81 @@ main.vue-semaine{overflow-x:hidden;overflow-x:clip}
   .seance.pop .rond-ck,.seance.pop-p .pret i,.toast{animation:none}
   .btn:active,nav button:active,.seance:has(.corps:active){transform:none}
 }
+/* ---------- Téléphone ---------- */
+.tel{display:none}
+@media (max-width:700px){
+  .tel{display:inline}.pas-tel{display:none}
+  /* Onglets en bas, sous le pouce ; bande sombre derrière l'heure et la batterie */
+  body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--tete);z-index:21}
+  header{position:fixed;top:auto;bottom:0;left:0;right:0;padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left))}
+  nav{gap:0;padding:4px 0}
+  nav button,nav button.reg{flex:1 1 0;min-width:0;min-height:50px;padding:0;font-size:10.5px;letter-spacing:-.01em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.15}
+  nav button .tel{display:block;font-style:normal}
+  nav button i.tel,nav button.reg{font-size:20px}
+  nav button small.tel{font-size:10.5px}
+  nav button.cloche .nb{right:calc(50% - 24px);top:0}
+  nav button.reg[data-sync=att]::after,nav button.reg[data-sync=err]::after{top:4px;right:calc(50% - 18px)}
+  main,main.vue-semaine{padding:calc(10px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(78px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  .toast{bottom:calc(72px + env(safe-area-inset-bottom));width:max-content}
+  /* Alertes sur une seule ligne qui défile */
+  .alertes{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px 8px;padding:0 12px 3px}
+  .alertes::-webkit-scrollbar{display:none}
+  .alertes button{flex:0 0 auto}
+  .barre{gap:8px;margin-bottom:10px}
+  .vue-semaine .barre h2,.vue-cal .barre h2{flex:1;min-width:0;text-align:center}
+  .vue-semaine .barre h2{flex-basis:calc(100% - 104px)}
+  .vue-cal .barre h2{flex-basis:calc(100% - 104px)}
+  .barre .btn:not(.rond){flex:1 1 auto;min-height:44px;padding:0 10px}
+  .barre .onglets{flex:1 1 100%;margin-left:0}
+  .barre .onglets button{flex:1 1 0;padding:0 6px}
+  .vue-ech .barre{flex-wrap:nowrap}
+  .vue-ech .barre .onglets{flex:1 1 auto;gap:6px}
+  .vue-ech .barre .onglets button{padding:0 2px}
+  .vue-ech .barre .btn{flex:0 0 auto}
+  .bandeau .btn{flex:1 1 auto}
+  .bandeau p{flex-basis:100%}
+  /* Une seule colonne : la hauteur suit le contenu, plus la durée */
+  .semaine{gap:14px}
+  .jour{scroll-margin-top:calc(6px + env(safe-area-inset-top))}
+  .jour h3{position:sticky;top:env(safe-area-inset-top);z-index:5;background:var(--fond);padding-top:6px}
+  .jour h3 .memo-plus{min-height:36px;padding:0 6px}
+  .seance,.seance.bref{min-height:64px}
+  .seance.bref{min-height:52px}
+  /* « Prête » à côté de « effectuée », sur toute la hauteur de la carte */
+  .seance .pret,.seance.bref .pret{position:static;order:1;flex:0 0 44px;width:auto;height:auto;padding:0;align-items:center;justify-content:center}
+  .seance .pret i,.seance.bref .pret i{width:22px;height:22px;border-radius:6px;font-size:15px;line-height:19px}
+  .seance .coche,.seance.bref .coche{order:2;flex:0 0 52px;align-items:center;padding:0 4px 0 0}
+  .seance.bref .rond-ck{width:32px;height:32px;font-size:18px}
+  .puce{font-size:13.5px;white-space:normal}
+  /* Échéancier : plus de séances visibles */
+  .tableau{max-height:calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  tbody th,thead th:first-child{width:112px;min-width:112px;max-width:112px}
+  .tete-ligne{padding:6px 7px}
+  .vue-ech tbody th b{font-size:13.5px}
+  thead th{min-width:96px}
+  .cell{width:96px}
+  /* Calendrier */
+  .cal-t{font-size:11px}
+  .cal-l{-webkit-line-clamp:2;overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}
+  .cal-l.c-eval{text-align:center;font-size:11px}
+  .cal-l.c-eval .tel{display:inline}
+  /* Réglages : le niveau au-dessus de ses trois dates */
+  .g-tri{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g-tri>:nth-child(4n+1){grid-column:1/-1;margin-top:4px}
+  .g-tri>span:first-child{display:none}
+  .g-tri input{font-size:13px;padding:4px}
+  /* Fenêtres : feuille qui monte du bas */
+  .voile{align-items:flex-end;padding:0}
+  .fen{max-width:none;border-radius:18px 18px 0 0;max-height:calc(100dvh - 24px - env(safe-area-inset-top));padding:18px 16px calc(16px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+  .fen .actions .btn{flex:1 1 auto}
+  .notif{padding:12px}
+}
+@media (max-width:700px) and (prefers-reduced-motion:no-preference){
+  @keyframes feuille-in{from{transform:translateY(100%)}}
+  @keyframes feuille-out{to{transform:translateY(100%)}}
+  .voile.entre .fen{animation-name:feuille-in}
+  .voile.part .fen{animation-name:feuille-out}
+}
 @media (prefers-reduced-transparency:reduce){header{background:var(--tete);backdrop-filter:none;-webkit-backdrop-filter:none}}
 </style>
 </head>
@@ -747,7 +822,7 @@ function corpsBilan(txt){
 function fenNotifs(){
   const l=(E.notifs||[]).slice().sort((a,b)=>a.id<b.id?1:-1);
   const h=l.length?l.map((n,i)=>`<details class="notif ${n.lu?'':'neuve'}" ${i===0||!n.lu?'open':''}><summary class="notif-t"><b>${esc(n.t)}</b><small>${esc(court(n.d))}</small></summary>${corpsBilan(n.txt)}</details>`).join('')
-    :'<p class="remarque">Aucun bilan pour le moment. Le prochain arrivera après le passage de ta tâche planifiée, dès que l\'iPad aura du réseau.</p>';
+    :'<p class="remarque">Aucun bilan pour le moment. Le prochain arrivera après le passage de ta tâche planifiée, dès que cet appareil aura du réseau.</p>';
   ouvreFen(`<h2>🔔 Bilans</h2><p class="sous">Envoyés par ta tâche planifiée (mails, Pronote, préparation de la semaine).</p>${h}<div class="actions"><button class="btn fort" data-a="ferme">Fermer</button></div>`);
   if(l.some(n=>!n.lu)){for(const n of E.notifs)n.lu=true;sauve()}
 }
@@ -1146,12 +1221,12 @@ const V={vue:'semaine',lundi:null,tri:null,evPassees:false,calMois:null};
 function lundiDefaut(){const a=auj();const d=dow(a)>5?ajoute(lundi(a),7):lundi(a);return d<DEBUT?lundi(DEBUT):d}
 V.lundi=lundiDefaut();
 V.tri=(()=>{const a=auj();return a<='2026-11-25'?1:a<='2027-02-12'?2:3})();
-const ONGLETS=[['semaine','Semaine'],['ech','Échéancier'],['evals','Évaluations'],['cal','Calendrier'],['reg','⚙']];
+const ONGLETS=[['semaine','Semaine','📅'],['ech','Échéancier','📋'],['evals','Évaluations','🎯'],['cal','Calendrier','🗓️'],['reg','⚙','']];
 
 function affiche(garde){
   calcule();
   const nonLus=(E.notifs||[]).filter(n=>!n.lu).length;
-  $('#nav').innerHTML=ONGLETS.map(([k,l])=>(k==='reg'?`<button class="reg cloche" data-a="notifs" aria-label="Bilans${nonLus?', '+nonLus+' non lu'+(nonLus>1?'s':''):''}">🔔${nonLus?`<span class="nb">${nonLus}</span>`:''}</button>`:'')+`<button data-a="vue" data-k="${k}" class="${k==='reg'?'reg':''}" ${k==='reg'?'aria-label="Réglages"':''} ${V.vue===k?'aria-current="page"':''}>${l}</button>`).join('');
+  $('#nav').innerHTML=ONGLETS.map(([k,l,ic])=>(k==='reg'?`<button class="reg cloche" data-a="notifs" aria-label="Bilans${nonLus?', '+nonLus+' non lu'+(nonLus>1?'s':''):''}">🔔${nonLus?`<span class="nb">${nonLus}</span>`:''}<small class="tel">Bilans</small></button>`:'')+`<button data-a="vue" data-k="${k}" class="${k==='reg'?'reg':''}" ${k==='reg'?'aria-label="Réglages"':''} ${V.vue===k?'aria-current="page"':''}>${ic?`<i class="tel" aria-hidden="true">${ic}</i>`:''}${l}${k==='reg'?'<small class="tel">Réglages</small>':''}</button>`).join('');
   syPuce();
   const t=$('.tableau'),sx=t?t.scrollLeft:0,sy=t?t.scrollTop:0;
   const y=window.scrollY;
@@ -1160,11 +1235,14 @@ function affiche(garde){
   if(garde){if(t2){t2.scrollLeft=sx;t2.scrollTop=sy}window.scrollTo(0,y)}
   else{
     window.scrollTo(0,0);
-    if(t2){const s=t2.querySelector('.cell.suiv');if(s){t2.scrollLeft=Math.max(0,s.getBoundingClientRect().left-t2.getBoundingClientRect().left-220)}}
+    if(t2){const s=t2.querySelector('.cell.suiv');if(s){t2.scrollLeft=Math.max(0,s.getBoundingClientRect().left-t2.getBoundingClientRect().left-t2.querySelector('tbody th').offsetWidth-72)}}
   }
   if(P.fige){P.fige=false;sauve()}
   $('#main').className='vue-'+V.vue;
   if(V.vue==='semaine')ajusteSemaine();
+  /* Téléphone : la semaine en cours s'ouvre sur aujourd'hui */
+  const j=!garde&&innerWidth<=700&&document.querySelector('.jour.ajd:not(:first-child)');
+  if(j)j.scrollIntoView();
 }
 const sPluriel=(n,mot)=>n+' '+mot+(n>1?'s':'');
 function texteReste(c){
@@ -1388,7 +1466,7 @@ function vCal(){
       for(const e of evs.filter(e=>e.k==='stop'))lignes.push(`<span class="cal-l c-stop">${esc(e.t)}</span>`);
       for(const e of evs.filter(e=>e.k==='doute'))lignes.push(`<span class="cal-l c-doute">? ${esc(e.t)}</span>`);
       for(const x of P.items.filter(i=>i.date===d&&i.statut==='annule'&&(!i.bloque||i.force)))lignes.push(`<span class="cal-l c-stop">Annulée ${esc(nomCourt(x.cl))}${x.motif?' : '+esc(x.motif):''}</span>`);
-      for(const x of evalsDuJour(d))lignes.push(`<span class="cal-l c-eval">EVAL ${esc(nomCourt(x.cl))}</span>`);
+      for(const x of evalsDuJour(d))lignes.push(`<span class="cal-l c-eval"><span class="pas-tel">EVAL ${esc(nomCourt(x.cl))}</span><span class="tel">${esc(x.cl)}</span></span>`);
       for(const e of evs.filter(e=>e.k==='info'))for(const t of e.t.split(' · '))lignes.push(`<span class="cal-l">${esc(t)}</span>`);
       const max=4,plus=lignes.length-max;
       h+=`<button class="cal-j ${type?'j-'+type:''} ${d===a?'ajd':''} ${i>4?'we':''}" data-a="caljour" data-d="${d}" aria-label="${esc(long(d))}">
@@ -1433,7 +1511,7 @@ function vReg(){
     ?`<p>Dès que l'appareil a du réseau, tes modifications sont envoyées dans ton dépôt privé <b>${DEPOT}</b>. Hors connexion, tout reste enregistré ici et part plus tard.</p>
       <p id="sync-etat" class="remarque" style="color:var(--encre)">${esc(syTexte())}</p>
       <div class="actions" style="justify-content:flex-start"><button class="btn fort" data-a="synow">Synchroniser maintenant</button><button class="btn" data-a="sypull">Récupérer les données en ligne</button><button class="btn danger" data-a="sydeco">Déconnecter</button></div>`
-    :`<p>Pour que tes modifications partent en ligne quand l'iPad a du réseau. À faire une seule fois :</p>
+    :`<p>Pour que tes modifications partent en ligne quand cet appareil a du réseau. À faire une seule fois :</p>
       <ol style="margin:0 0 10px;padding-left:22px;font-size:14px;line-height:1.5"><li><a href="${lienJeton}" target="_blank" rel="noopener">Créer un jeton GitHub</a> (déjà prérempli).</li><li>Dans « Repository access », choisir <b>Only select repositories</b> puis <b>echeancier-pro-donnees</b>.</li><li>Cliquer sur « Generate token », copier le jeton et le coller ici.</li></ol>
       <label class="champ">Jeton GitHub<input type="password" id="sy-token" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <button class="btn fort" data-a="syconnect">Connecter</button>`)+`</div>`;
