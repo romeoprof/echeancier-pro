@@ -2,11 +2,11 @@
    puis mise à jour discrète en arrière-plan quand il y a du réseau.
    Après toute modification de l'application, changer VERSION. */
 const PREFIXE = 'echeancier-pro-';
-const VERSION = `${PREFIXE}28`;
+const VERSION = `${PREFIXE}29`;
 const FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 /* Le site peut être partagé avec d'autres apps EPS : on n'efface que nos anciennes copies. */
@@ -25,7 +25,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.open(VERSION).then(async (c) => {
       const copie = await c.match(estPage ? 'index.html' : e.request, { ignoreSearch: true });
-      const reseau = fetch(e.request)
+      const reseau = (estPage ? fetch('index.html', { cache: 'no-cache' }) : fetch(e.request))
         .then((r) => {
           if (r.ok) c.put(estPage ? 'index.html' : e.request, r.clone());
           return r;

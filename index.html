@@ -1553,7 +1553,7 @@ function vReg(){
       <button class="btn fort" data-a="syconnect">Connecter</button>`)+`</div>`;
   h+=`<div class="bloc"><h3>Sauvegarde</h3><p>Tes données sont enregistrées sur cet appareil et fonctionnent sans connexion. Tu peux aussi exporter un fichier de sauvegarde, à garder dans Fichiers ou iCloud.<br>${E.sauve?'Dernière sauvegarde : '+court(E.sauve.slice(0,10))+'.':'Aucune sauvegarde pour le moment.'}</p>
     <div class="actions" style="justify-content:flex-start"><button class="btn fort" data-a="exporte">Exporter</button><label class="btn" style="display:inline-flex;align-items:center">Importer<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>`;
-  h+=`<div class="bloc"><h3>Hors connexion</h3><p id="etatsw">${lieu?"Fichier ouvert directement : pour l'installer, il faut le mettre en ligne (voir LISEZ-MOI).":window.__offlinePret?'✓ Prête à fonctionner hors connexion.':'Mise en cache en cours… (connexion nécessaire la première fois)'}<br>${instal?"✓ Application lancée depuis l'écran d'accueil.":"Pour l'installer : menu Partager de Chrome puis « Sur l'écran d'accueil », et ouvre-la ensuite toujours depuis cette icône."}</p></div>`;
+  h+=`<div class="bloc"><h3>Hors connexion</h3><p id="etatsw">${lieu?"Fichier ouvert directement : pour l'installer, il faut le mettre en ligne (voir LISEZ-MOI).":window.__offlinePret?window.__offlinePret:'Mise en cache en cours… (connexion nécessaire la première fois)'}<br>${instal?"✓ Application lancée depuis l'écran d'accueil.":"Pour l'installer : menu Partager de Chrome puis « Sur l'écran d'accueil », et ouvre-la ensuite toujours depuis cette icône."}</p></div>`;
   h+=`<div class="bloc"><h3>Dates des trimestres</h3><p>Dernier jour de chaque trimestre par niveau, pris sur les fins de saisie des notes. Le jour suivant, l'activité de l'emploi du temps change. Les évaluations sont placées avant ces dates.</p>
     <div class="g-tri"><span></span><b>Fin T1</b><b>Fin T2</b><b>Fin T3</b>`;
   for(const n of [6,5,4,3,'AS']){h+=`<b>${n==='AS'?'AS':n+'e'}</b>`+[0,1,2].map(i=>`<input type="date" aria-label="Fin T${i+1} ${n}" data-c="tri" data-n="${n}" data-i="${i}" value="${E.tri[n][i]}">`).join('')}
@@ -2071,8 +2071,18 @@ if(!lectureOK)toast("Lecture des données impossible : le stockage de ce navigat
 
 /* Hors connexion */
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
-  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
-    window.__offlinePret=true;const n=$('#etatsw');if(n)n.firstChild.textContent='✓ Prête à fonctionner hors connexion.';
+  /* Nouvelle version : cherchée à chaque retour dans l'app (l'iPad la garde ouverte en arrière-plan), affichée dès que rien n'est en cours de saisie */
+  const recharge=()=>{
+    if(syEnCours||$('#couche').innerHTML||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))setTimeout(recharge,2000);
+    else location.reload();
+  };
+  if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener('controllerchange',recharge,{once:true});
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden)navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});
+  });
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>caches.keys()).then(k=>{
+    const v=Math.max(...k.map(x=>+(x.match(/^echeancier-pro-(\d+)$/)||[])[1]||0));
+    window.__offlinePret=`✓ Prête à fonctionner hors connexion (version ${v}).`;const n=$('#etatsw');if(n)n.firstChild.textContent=window.__offlinePret;
   }).catch(()=>{const n=$('#etatsw');if(n)n.firstChild.textContent="La mise en cache a échoué : recharge la page avec une connexion."});
 }
 </script>
